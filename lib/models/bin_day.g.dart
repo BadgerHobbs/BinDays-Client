@@ -13,10 +13,12 @@ BinDay _$BinDayFromJson(Map<String, dynamic> json) => BinDay(
       (json['bins'] as List<dynamic>)
           .map((e) => Bin.fromJson(e as Map<String, dynamic>))
           .toList(),
+  holiday: json['holiday'] as String?,
 );
 
 Map<String, dynamic> _$BinDayToJson(BinDay instance) => <String, dynamic>{
   'date': _dateToJson(instance.date),
   'address': instance.address,
   'bins': instance.bins,
+  'holiday': instance.holiday,
 };

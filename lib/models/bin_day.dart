@@ -31,8 +31,18 @@ class BinDay {
   /// Gets bin day bins.
   final List<Bin> bins;
 
+  /// Gets the holiday the bin day falls on (e.g. "Christmas Day"), or null if
+  /// none. Councils rarely collect on these days and often move collections
+  /// without updating their own lookup, so the date may be wrong.
+  final String? holiday;
+
   /// Creates an instance of [BinDay].
-  const BinDay({required this.date, required this.address, required this.bins});
+  const BinDay({
+    required this.date,
+    required this.address,
+    required this.bins,
+    this.holiday,
+  });
 
   /// Creates a [BinDay] from its JSON representation.
   factory BinDay.fromJson(Map<String, dynamic> json) => _$BinDayFromJson(json);

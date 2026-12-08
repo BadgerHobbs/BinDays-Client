@@ -43,6 +43,13 @@ void main() async {
   for (final binDay in binDays) {
     print('${binDay.name}: ${binDay.date}');
   }
+
+  // Or get the bin days with any notices the council publishes about its
+  // collections, such as Christmas and New Year changes
+  final result = await client.getBinDaysResult(collector, addresses.first);
+  for (final notice in result.notices) {
+    print('${notice.text} (${notice.url})');
+  }
 }
 ```
 

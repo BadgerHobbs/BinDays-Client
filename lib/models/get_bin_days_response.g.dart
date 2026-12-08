@@ -18,10 +18,15 @@ GetBinDaysResponse _$GetBinDaysResponseFromJson(Map<String, dynamic> json) =>
           (json['binDays'] as List<dynamic>?)
               ?.map((e) => BinDay.fromJson(e as Map<String, dynamic>))
               .toList(),
+      notices:
+          (json['notices'] as List<dynamic>?)
+              ?.map((e) => Notice.fromJson(e as Map<String, dynamic>))
+              .toList(),
     );
 
 Map<String, dynamic> _$GetBinDaysResponseToJson(GetBinDaysResponse instance) =>
     <String, dynamic>{
       'nextClientSideRequest': instance.nextClientSideRequest,
       'binDays': instance.binDays,
+      'notices': instance.notices,
     };

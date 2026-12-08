@@ -10,6 +10,7 @@ import 'package:bindays_client/src/transport/profiles.dart';
 import 'package:bindays_client/extensions/uri_extension.dart';
 import 'package:bindays_client/models/address.dart';
 import 'package:bindays_client/models/bin_day.dart';
+import 'package:bindays_client/models/bin_days_result.dart';
 import 'package:bindays_client/models/client_side_request.dart';
 import 'package:bindays_client/models/client_side_response.dart';
 import 'package:bindays_client/models/collector.dart';
@@ -154,6 +155,22 @@ class Client {
   /// Returns a list of [BinDay] objects.
   /// Throws an [Exception] if the request fails or no bin days are found.
   Future<List<BinDay>> getBinDays(Collector collector, Address address) async {
+    final result = await getBinDaysResult(collector, address);
+    return result.binDays;
+  }
+
+  /// Retrieves the bin days for a given address, with any notices the council
+  /// publishes about its collections (e.g. Christmas and New Year changes).
+  ///
+  /// [collector] The collector for the address.
+  /// [address] The address to search for.
+  ///
+  /// Returns a [BinDaysResult] with the bin days and notices.
+  /// Throws an [Exception] if the request fails or no bin days are found.
+  Future<BinDaysResult> getBinDaysResult(
+    Collector collector,
+    Address address,
+  ) async {
     final url = baseUrl
         .add("/${collector.govUkId}/bin-days")
         .replace(
@@ -167,10 +184,17 @@ class Client {
     // For verbose error message
     final addressString = _formatAddress(address);
 
-    return await _fetchData<List<BinDay>, GetBinDaysResponse>(
+    return await _fetchData<BinDaysResult, GetBinDaysResponse>(
       url: url,
       responseParser: (json) => GetBinDaysResponse.fromJson(json),
-      dataExtractor: (response) => response.binDays,
+      dataExtractor:
+          (response) =>
+              response.binDays == null
+                  ? null
+                  : BinDaysResult(
+                    binDays: response.binDays!,
+                    notices: response.notices ?? const [],
+                  ),
       nextRequestExtractor: (response) => response.nextClientSideRequest,
       errorMessage:
           "No bin days found for collector '${collector.name}' and address '$addressString'.",
@@ -228,7 +252,10 @@ class Client {
       final nextRequest = nextRequestExtractor(parsedResponse);
       if (nextRequest != null) {
         // Perform the client-side request required by the API
-        clientSideResponse = await sendClientSideRequest(nextRequest, validateStatus: false);
+        clientSideResponse = await sendClientSideRequest(
+          nextRequest,
+          validateStatus: false,
+        );
         // Continue the loop to send the clientSideResponse back to the main API
       } else {
         // No data and no next step instruction, throw an error.

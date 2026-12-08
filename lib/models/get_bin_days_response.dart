@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 // Internal Imports
 import 'bin_day.dart';
 import 'client_side_request.dart';
+import 'notice.dart';
 
 part 'get_bin_days_response.g.dart';
 
@@ -18,8 +19,15 @@ class GetBinDaysResponse {
   /// Gets the list of bin days found.
   final List<BinDay>? binDays;
 
+  /// Gets the council's notices about its collections, if it publishes any.
+  final List<Notice>? notices;
+
   /// Creates an instance of [GetBinDaysResponse].
-  const GetBinDaysResponse({this.nextClientSideRequest, this.binDays});
+  const GetBinDaysResponse({
+    this.nextClientSideRequest,
+    this.binDays,
+    this.notices,
+  });
 
   /// Creates a [GetBinDaysResponse] from its JSON representation.
   factory GetBinDaysResponse.fromJson(Map<String, dynamic> json) =>

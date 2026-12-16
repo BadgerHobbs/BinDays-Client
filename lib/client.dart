@@ -42,6 +42,14 @@ class Client {
   /// API serve (e.g. West Devon). It is the same transport the BinDays-API
   /// integration tests use, so the client and tests share one code path.
   ///
+  /// If the native library can't be loaded (for example on a device whose CPU
+  /// architecture it isn't built for), the client falls back to the standard
+  /// `dart:io` transport rather than failing every request, and records why in
+  /// [impersonateLoadError]. Councils that check the TLS fingerprint will be
+  /// blocked, but the BinDays API and most councils still work.
+  /// [impersonateLibraryPath] overrides where the library is loaded from (see
+  /// [ImpersonateAdapter]).
+  ///
   /// Set [impersonate] to false to fall back to the standard `dart:io`
   /// transport (with certificate validation disabled) — used by the test
   /// harness for hosts that must not be impersonated.
@@ -55,12 +63,50 @@ class Client {
     dio.Dio? httpClient,
     bool impersonate = true,
     ImpersonateTarget target = ImpersonateTarget.chrome146,
+    String? impersonateLibraryPath,
   }) {
     this.httpClient = httpClient ?? dio.Dio();
 
     this.httpClient.httpClientAdapter = impersonate
-        ? ImpersonateAdapter(target: target, validateCertificates: false)
+        ? _impersonateAdapterOrFallback(target, impersonateLibraryPath)
         : _certBypassAdapter();
+  }
+
+  /// Why the impersonate transport was requested but couldn't be loaded, or
+  /// null if it is in use (or [impersonate] was false).
+  ///
+  /// When this is set, requests are going through the standard `dart:io`
+  /// transport instead, so councils that check the TLS fingerprint will fail.
+  Object? impersonateLoadError;
+
+  /// Whether the client fell back to the standard `dart:io` transport because
+  /// the impersonate transport couldn't be loaded. See [impersonateLoadError].
+  bool get isUsingFallbackTransport => impersonateLoadError != null;
+
+  /// Builds the [ImpersonateAdapter], or the standard adapter if the native
+  /// library fails to load (the adapter opens it in its constructor).
+  dio.HttpClientAdapter _impersonateAdapterOrFallback(
+    ImpersonateTarget target,
+    String? libraryPath,
+  ) {
+    try {
+      return ImpersonateAdapter(
+        target: target,
+        libraryPath: libraryPath,
+        validateCertificates: false,
+      );
+    } catch (error) {
+      // DynamicLibrary.open and symbol lookups throw ArgumentError (an Error,
+      // not an Exception), so catch everything: any failure here should leave
+      // the client usable over the standard transport.
+      impersonateLoadError = error;
+      print(
+        'bindays_client: libcurl-impersonate failed to load, so requests will '
+        'use the standard dart:io transport (councils that check the TLS '
+        'fingerprint will fail): $error',
+      );
+      return _certBypassAdapter();
+    }
   }
 
   /// The standard `dart:io` adapter with certificate validation disabled.

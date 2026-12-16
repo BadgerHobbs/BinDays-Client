@@ -165,9 +165,13 @@ class LibCurl {
   /// (thread), so this is called once on the owning isolate (the
   /// [ImpersonateAdapter] constructor) before any request isolate is spawned;
   /// the state it sets up is process-global, so the request isolates inherit it.
+  ///
+  /// The library is opened on every call, even once initialised, so a missing
+  /// or unloadable library always fails here (in the adapter's constructor,
+  /// where the client can fall back) rather than later on every request.
   static void ensureGlobalInit(String path) {
-    if (_globalInitDone) return;
     final lib = _load(path);
+    if (_globalInitDone) return;
     lib.lookupFunction<_GlobalInitNative, _GlobalInitDart>(
         'curl_global_init')(curlGlobalDefault);
     _globalInitDone = true;

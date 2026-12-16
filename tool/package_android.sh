@@ -10,13 +10,15 @@
 # toolchain, same CMake configuration -- and add only
 # `-Wl,-z,max-page-size=16384` to the libcurl shared-library link so the result
 # is 16 KB-aligned. Each ABI's .so is paired with the matching libc++_shared.so
-# from the NDK, and both are verified to be 16 KB-aligned before packaging.
+# from the NDK, and for the 64-bit ABIs both are verified to be 16 KB-aligned
+# before packaging (16 KB pages only exist on 64-bit devices, so Play's
+# requirement doesn't apply to armeabi-v7a, whose NDK libc++_shared.so is 4 KB).
 #
 # Usage: package_android.sh <version> <out_dir>
 # Requires: git, tar, make, cmake, ninja, go, autoconf, automake, libtool,
 #   gperf, a host C/C++ toolchain, and two Android NDKs:
 #     $ANDROID_BUILD_NDK - NDK r26d, to match upstream's proven curl toolchain.
-#     $ANDROID_CXX_NDK   - NDK r27+, whose prebuilt libc++_shared.so is already
+#     $ANDROID_CXX_NDK   - NDK r27+, whose 64-bit prebuilt libc++_shared.so is
 #                          16 KB-aligned (r26d's is only 4 KB-aligned). Pairing a
 #                          newer libc++_shared.so with the r26d-built curl is
 #                          ABI-safe and matches what the app already ships.
@@ -37,9 +39,9 @@ CXX_PREBUILT="${CXX_PREBUILT%/}"
 CXX_SYSROOT="$CXX_PREBUILT/sysroot/usr/lib"
 READELF="$BUILD_PREBUILT/bin/llvm-readelf"
 
-# Google Play requires every shared library to be 16 KB page-size compatible:
-# each PT_LOAD segment must have an alignment of at least 16384 (0x4000) so the
-# loader can map it on a 16 KB boundary. This guards against a build that
+# Google Play requires every 64-bit shared library to be 16 KB page-size
+# compatible: each PT_LOAD segment must have an alignment of at least 16384
+# (0x4000) so the loader can map it on a 16 KB boundary. This guards against a build that
 # silently regresses (e.g. the link flag below failing to apply).
 assert_16kb_aligned() {
   local so="$1" align
@@ -74,16 +76,28 @@ sed -i \
 grep -q "max-page-size=16384" "$SRC/CMakeLists.txt" \
   || { echo "ERROR: failed to inject 16 KB linker flag into curl build." >&2; exit 1; }
 
-# Android ABI : upstream toolchain triple (indexed array, so this works on the
-# Bash 3.2 that ships with macOS -- `declare -A` is unsupported there).
+# Android ABI : clang target triple : sysroot lib triple (indexed array, so this
+# works on the Bash 3.2 that ships with macOS -- `declare -A` is unsupported
+# there). The two triples only differ for 32-bit ARM, whose compiler wrappers
+# are armv7a-linux-androideabi<API>-clang but whose libc++_shared.so lives under
+# sysroot/usr/lib/arm-linux-androideabi. Upstream publishes no armeabi-v7a
+# build, but its CMake superbuild passes CMAKE_ANDROID_ARCH_ABI through to every
+# dependency, so the same steps build it.
 ABIS=(
-  "arm64-v8a:aarch64-linux-android"
-  "x86_64:x86_64-linux-android"
+  "arm64-v8a:aarch64-linux-android:aarch64-linux-android"
+  "x86_64:x86_64-linux-android:x86_64-linux-android"
+  "armeabi-v7a:armv7a-linux-androideabi:arm-linux-androideabi"
 )
 
-for pair in "${ABIS[@]}"; do
-  abi="${pair%%:*}"
-  triple="${pair##*:}"
+# Optionally build a subset, e.g. ANDROID_ABIS="armeabi-v7a" for a local test.
+SELECTED_ABIS=" ${ANDROID_ABIS:-arm64-v8a x86_64 armeabi-v7a} "
+
+for entry in "${ABIS[@]}"; do
+  abi="${entry%%:*}"
+  rest="${entry#*:}"
+  triple="${rest%%:*}"
+  lib_triple="${rest#*:}"
+  case "$SELECTED_ABIS" in *" $abi "*) ;; *) continue ;; esac
   echo "==> building $abi ($triple)"
   mkdir -p "$STAGE/$abi"
 
@@ -111,12 +125,15 @@ for pair in "${ABIS[@]}"; do
   make -C "$SRC" install-strip BUILD_DIR="build-$abi" CMAKE_CONFIGURE_ARGS="$cmake_args"
 
   # Copy the freshly built .so (resolving any versioned soname symlink) and pair
-  # it with the NDK's libc++_shared.so, then verify both are 16 KB-aligned.
+  # it with the NDK's libc++_shared.so, then verify both are 16 KB-aligned
+  # (64-bit ABIs only; see the header).
   cp "$(readlink -f "$install_dir/lib/libcurl-impersonate.so")" \
      "$STAGE/$abi/libcurl-impersonate.so"
-  cp "$CXX_SYSROOT/$triple/libc++_shared.so" "$STAGE/$abi/"
-  assert_16kb_aligned "$STAGE/$abi/libcurl-impersonate.so"
-  assert_16kb_aligned "$STAGE/$abi/libc++_shared.so"
+  cp "$CXX_SYSROOT/$lib_triple/libc++_shared.so" "$STAGE/$abi/"
+  if [ "$abi" != "armeabi-v7a" ]; then
+    assert_16kb_aligned "$STAGE/$abi/libcurl-impersonate.so"
+    assert_16kb_aligned "$STAGE/$abi/libc++_shared.so"
+  fi
 done
 
 mkdir -p "$OUT"

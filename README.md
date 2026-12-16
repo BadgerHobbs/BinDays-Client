@@ -65,6 +65,13 @@ tolerates the incomplete certificate chains some councils serve (e.g. West
 Devon). Pass `impersonate: false` to fall back to the standard `dart:io`
 transport.
 
+If the native library can't be loaded (for example on a device whose CPU
+architecture it isn't built for), `Client` falls back to the standard `dart:io`
+transport instead of failing every request. It prints a message and sets
+`isUsingFallbackTransport` / `impersonateLoadError` so the app can tell.
+Councils that check the TLS fingerprint will fail on that transport, but the
+BinDays API and most councils still work.
+
 Because the transport lives here, the app and the BinDays-API integration tests
 share one code path — there is no separate impersonation package.
 

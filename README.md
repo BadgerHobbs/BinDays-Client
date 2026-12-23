@@ -50,6 +50,9 @@ void main() async {
   for (final notice in result.notices) {
     print('${notice.text} (${notice.url})');
   }
+
+  // Recently added collectors are in preview until this date, if it is set
+  print('In preview until: ${result.previewUntil}');
 }
 ```
 

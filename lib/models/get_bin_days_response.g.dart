@@ -22,6 +22,7 @@ GetBinDaysResponse _$GetBinDaysResponseFromJson(Map<String, dynamic> json) =>
           (json['notices'] as List<dynamic>?)
               ?.map((e) => Notice.fromJson(e as Map<String, dynamic>))
               .toList(),
+      previewUntil: _optionalDateFromJson(json['previewUntil'] as String?),
     );
 
 Map<String, dynamic> _$GetBinDaysResponseToJson(GetBinDaysResponse instance) =>
@@ -29,4 +30,5 @@ Map<String, dynamic> _$GetBinDaysResponseToJson(GetBinDaysResponse instance) =>
       'nextClientSideRequest': instance.nextClientSideRequest,
       'binDays': instance.binDays,
       'notices': instance.notices,
+      'previewUntil': _optionalDateToJson(instance.previewUntil),
     };

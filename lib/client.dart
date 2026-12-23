@@ -206,12 +206,13 @@ class Client {
   }
 
   /// Retrieves the bin days for a given address, with any notices the council
-  /// publishes about its collections (e.g. Christmas and New Year changes).
+  /// publishes about its collections (e.g. Christmas and New Year changes) and
+  /// the collector's current preview date.
   ///
   /// [collector] The collector for the address.
   /// [address] The address to search for.
   ///
-  /// Returns a [BinDaysResult] with the bin days and notices.
+  /// Returns a [BinDaysResult] with the bin days, notices and preview date.
   /// Throws an [Exception] if the request fails or no bin days are found.
   Future<BinDaysResult> getBinDaysResult(
     Collector collector,
@@ -240,6 +241,7 @@ class Client {
                   : BinDaysResult(
                     binDays: response.binDays!,
                     notices: response.notices ?? const [],
+                    previewUntil: response.previewUntil,
                   ),
       nextRequestExtractor: (response) => response.nextClientSideRequest,
       errorMessage:

@@ -5,8 +5,8 @@ import 'package:meta/meta.dart';
 import 'bin_day.dart';
 import 'notice.dart';
 
-/// The result of a bin days lookup: the bin days, and any notices the council
-/// publishes about its collections.
+/// The result of a bin days lookup: the bin days, any notices the council
+/// publishes about its collections, and its collector's preview date.
 @immutable
 class BinDaysResult {
   /// Gets the bin days found.
@@ -15,6 +15,14 @@ class BinDaysResult {
   /// Gets the council's notices, empty if it publishes none.
   final List<Notice> notices;
 
+  /// Gets the last date the collector is in preview, or null if it has none.
+  /// The preview has ended if the date has passed.
+  final DateTime? previewUntil;
+
   /// Creates an instance of [BinDaysResult].
-  const BinDaysResult({required this.binDays, this.notices = const []});
+  const BinDaysResult({
+    required this.binDays,
+    this.notices = const [],
+    this.previewUntil,
+  });
 }

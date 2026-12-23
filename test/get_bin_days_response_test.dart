@@ -35,7 +35,17 @@ void main() {
     expect(notice.until, DateTime.utc(2027, 1, 31));
   });
 
-  test('parses a response from an API without notices', () {
+  test('parses the preview date returned with the bin days', () {
+    final response = GetBinDaysResponse.fromJson({
+      'nextClientSideRequest': null,
+      'binDays': binDaysJson,
+      'previewUntil': '2027-03-31',
+    });
+
+    expect(response.previewUntil, DateTime.utc(2027, 3, 31));
+  });
+
+  test('parses a response from an API without notices or previews', () {
     final response = GetBinDaysResponse.fromJson({
       'nextClientSideRequest': null,
       'binDays': binDaysJson,
@@ -43,6 +53,7 @@ void main() {
 
     expect(response.binDays, hasLength(1));
     expect(response.notices, isNull);
+    expect(response.previewUntil, isNull);
   });
 
   test('round-trips a notice without a from date', () {
